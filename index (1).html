@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Наш Блокнот</title>
+  <style>
+    :root { --bg: #121216; --card: #1c1c24; --acc: #8b5cf6; --txt: #f4f4f6; --mut: #9ca3af; --rad: 16px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--txt); min-height: 100vh; padding-bottom: 80px; }
+    .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+    .auth-screen { display: flex; flex-direction: column; justify-content: center; min-height: 85vh; gap: 16px; text-align: center; }
+    .role-buttons, .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tabs { background: var(--card); padding: 4px; border-radius: var(--rad); margin-bottom: 16px; gap: 4px; }
+    .btn { background: var(--acc); color: #fff; border: none; padding: 14px; border-radius: var(--rad); font-size: 16px; font-weight: 600; cursor: pointer; }
+    .btn-sec { background: var(--card); color: var(--txt); border: 1px solid rgba(255,255,255,0.15); }
+    .btn-sm { padding: 8px 11px; font-size: 13px; border-radius: 10px; }
+    .btn-del { background: #ef4444; }
+    input, textarea { width: 100%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15); color: var(--txt); padding: 12px; border-radius: 12px; font-size: 16px; }
+    textarea { min-height: 85px; resize: vertical; }
+    .box { background: var(--card); padding: 16px; border-radius: var(--rad); display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+    .tab-btn { background: transparent; border: none; color: var(--mut); padding: 12px; font-size: 16px; font-weight: 600; border-radius: calc(var(--rad) - 4px); }
+    .tab-btn.active { background: var(--acc); color: #fff; }
+    .card { background: var(--card); padding: 16px; border-radius: var(--rad); margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.08); }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(139,92,246,0.2); color: var(--acc); border: 1px solid var(--acc); margin-left: 6px; }
+    .badge-she { background: rgba(236,72,153,0.2); color: #f472b6; border-color: #f472b6; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--acc); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.4); z-index: 99; max-width: 90%; text-align: center; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="authScreen" class="auth-screen">
+    <h2 id="authTitle">Наш Блокнот</h2>
+    <div class="role-buttons">
+      <button class="btn" onclick="selectRole('he')">Я</button>
+      <button class="btn btn-sec" onclick="selectRole('she')">Она</button>
+    </div>
+    <div id="pinBox" class="box hidden">
+      <div id="pinPrompt">Введи PIN-код</div>
+      <input type="password" id="pinInput" inputmode="numeric" placeholder="••••••" />
+      <div id="pinErr" style="color:#ef4444;font-size:13px" class="hidden">Неверный PIN</div>
+      <button class="btn" onclick="submitPin()">Войти</button>
+    </div>
+  </div>
+  <div id="appScreen" class="hidden">
+    <div class="header">
+      <div><b id="mainTitle" style="font-size:19px">Наш Блокнот</b><div id="userLbl" style="font-size:12px;color:var(--mut)"></div></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+        <button id="notifBtn" class="btn btn-sm btn-sec" onclick="enableNotif()">🔔</button>
+        <button class="btn btn-sm btn-sec" onclick="manualRefresh()">↻</button>
+        <button id="admBtn" class="btn btn-sm btn-sec hidden" onclick="toggleAdm()">⚙️</button>
+        <button class="btn btn-sm btn-sec" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+    <div id="status" style="text-align:center;font-size:12px;color:var(--mut);margin-bottom:10px">Готово</div>
+    <div id="admPanel" class="box hidden" style="border:1px solid var(--acc)">
+      <b>Настройки дизайна</b>
+      <div class="row"><div>Название:</div><input type="text" id="cTitle" style="max-width:170px"></div>
+      <div class="row"><div>Вкладка Я:</div><input type="text" id="cHe" style="max-width:170px"></div>
+      <div class="row"><div>Вкладка Она:</div><input type="text" id="cShe" style="max-width:170px"></div>
+      <div class="row"><div>Фон / Карточки / Акцент:</div><div style="display:flex;gap:4px"><input type="color" id="cBg" style="width:40px;height:34px;padding:0"><input type="color" id="cCard" style="width:40px;height:34px;padding:0"><input type="color" id="cAcc" style="width:40px;height:34px;padding:0"></div></div>
+      <div class="row"><div>Текст / Углы (px):</div><div style="display:flex;gap:4px"><input type="color" id="cTxt" style="width:40px;height:34px;padding:0"><input type="number" id="cRad" style="width:70px"></div></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-sm" style="flex:1" onclick="saveCfg()">Сохранить</button><button class="btn btn-sm btn-sec" onclick="resetShe()">Сброс её PIN</button></div>
+    </div>
+    <div class="tabs">
+      <button id="tHe" class="tab-btn active" onclick="switchTab('he')">Я</button>
+      <button id="tShe" class="tab-btn" onclick="switchTab('she')">Она</button>
+    </div>
+    <div class="box">
+      <b id="addTitle">Новый заголовок</b>
+      <input type="text" id="nTitle" placeholder="Заголовок или вопрос...">
+      <textarea id="nBody" placeholder="Ответ или заметка..."></textarea>
+      <label id="admNoAuthWrap" class="row hidden" style="justify-content:flex-start"><input type="checkbox" id="admNoAuth" style="width:18px;height:18px"><div>Базовый (без метки «От Него»)</div></label>
+      <button class="btn btn-sm" onclick="addBlk()">Добавить</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+<div id="toastBox" class="toast hidden"></div>
+
+<script>
+const DB = "https://seoga-and-pepeshnelly-default-rtdb.firebaseio.com";
+const PIN = "124356";
+const BLACKOUT_MS = 15 * 60 * 1000;
+const DEF = {
+  he: [{ id: "h1", title: "Как ко мне обращаться (имя / прозвище)", content: "", author: "admin" }],
+  she: [
+    { id: "s1", title: "Как к тебе обращаться (имеется в виду имя / прозвище)", content: "", author: "admin" },
+    { id: "s2", title: "Какие фильмы/сериалы ты смотришь?", content: "", author: "admin" },
+    { id: "s3", title: "Какой любимый фильм/сериал?", content: "", author: "admin" },
+    { id: "s4", title: "Какую музыку ты слушаешь?", content: "", author: "admin" },
+    { id: "s5", title: "Любимая музыка?", content: "", author: "admin" },
+    { id: "s6", title: "Какие аниме ты смотрела?", content: "", author: "admin" }
+  ]
+};
+let user = null, rolePend = null, tab = "she", editId = null, knownSig = null, pollTimer = null;
+let dbData = { shePin: null, cfg: { title: "Наш Блокнот", he: "Я", she: "Она", bg: "#121216", card: "#1c1c24", acc: "#8b5cf6", txt: "#f4f4f6", rad: 16 }, blocks: { he: [], she: [] }, lastEvent: null };
+
+function makeSig(blocks) {
+  return JSON.stringify((blocks.he || []).concat(blocks.she || []).map(x => x.id + ":" + x.title + ":" + (x.content || "")));
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toastBox");
+  t.textContent = msg; t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 4500);
+}
+
+async function enableNotif() {
+  if (!("Notification" in window)) return showToast("Браузер не поддерживает пуши, будут баннеры на сайте");
+  const res = await Notification.requestPermission();
+  updateNotifBtn();
+  showToast(res === "granted" ? "Уведомления включены (таймер 15 мин)" : "Доступ к пушам отклонён");
+}
+
+function updateNotifBtn() {
+  const b = document.getElementById("notifBtn");
+  if (!("Notification" in window)) { b.textContent = "🔔 Вкл"; return; }
+  b.textContent = Notification.permission === "granted" ? "🔔 Вкл" : "🔕 Выкл";
+}
+
+function tryFireNotification(ev) {
+  if (!ev || !user || ev.by === user) return;
+  const now = Date.now();
+  const lastShown = parseInt(localStorage.getItem("nb_last_notif_" + user) || "0", 10);
+  if (now - lastShown < BLACKOUT_MS) return;
+  if (now - ev.ts > 60000) return;
+
+  localStorage.setItem("nb_last_notif_" + user, String(now));
+  const text = ev.type === "title" ? "Добавлен новый заголовок: " + ev.text : "Новый ответ на: " + ev.text;
+  showToast(text);
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification(dbData.cfg.title || "Наш Блокнот", { body: text });
+  }
+}
+
+async function loadDB(silent) {
+  if (!silent) document.getElementById("status").textContent = "Загрузка...";
+  try {
+    const r = await fetch(DB + "/notebook.json");
+    const d = await r.json();
+    if (d) {
+      dbData.shePin = d.shePin || null;
+      if (d.cfg) dbData.cfg = Object.assign(dbData.cfg, d.cfg);
+      dbData.blocks = { he: d.blocks && d.blocks.he ? Object.values(d.blocks.he) : [], she: d.blocks && d.blocks.she ? Object.values(d.blocks.she) : [] };
+      dbData.lastEvent = d.lastEvent || null;
+      const newSig = makeSig(dbData.blocks);
+      if (knownSig !== null && newSig !== knownSig) {
+        tryFireNotification(dbData.lastEvent);
+        if (user && editId === null) render();
+      }
+      knownSig = newSig;
+    } else {
+      dbData.blocks = JSON.parse(JSON.stringify(DEF));
+      knownSig = makeSig(dbData.blocks);
+      await saveDB();
+    }
+    applyCfg();
+    if (!silent) document.getElementById("status").textContent = "Синхронизировано";
+  } catch (e) { if (!silent) document.getElementById("status").textContent = "Ошибка сети Firebase"; }
+}
+
+async function manualRefresh() { await loadDB(false); render(); }
+
+async function saveDB() {
+  document.getElementById("status").textContent = "Сохранение...";
+  knownSig = makeSig(dbData.blocks);
+  await fetch(DB + "/notebook.json", { method: "PUT", body: JSON.stringify(dbData) });
+  document.getElementById("status").textContent = "Сохранено";
+}
+
+async function selectRole(r) {
+  rolePend = r; await loadDB(false);
+  document.getElementById("pinErr").classList.add("hidden");
+  document.getElementById("pinInput").value = "";
+  document.getElementById("pinBox").classList.remove("hidden");
+  document.getElementById("pinPrompt").textContent = (r === "she" && !dbData.shePin) ? "Первый вход! Придумай свой PIN:" : "Введи PIN-код:";
+}
+
+async function submitPin() {
+  const v = document.getElementById("pinInput").value.trim();
+  if (!v) return;
+  if (rolePend === "he" && v === PIN) return enter("he");
+  if (rolePend === "she") {
+    if (!dbData.shePin) { dbData.shePin = v; await saveDB(); return enter("she"); }
+    if (v === dbData.shePin) return enter("she");
+  }
+  document.getElementById("pinErr").classList.remove("hidden");
+}
+
+function enter(r) {
+  user = r;
+  updateNotifBtn();
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+  document.getElementById("admBtn").classList.toggle("hidden", r !== "he");
+  document.getElementById("admNoAuthWrap").classList.toggle("hidden", r !== "he");
+  document.getElementById("admPanel").classList.add("hidden");
+  document.getElementById("userLbl").textContent = r === "he" ? "Режим: Я (Админ)" : "Режим: Она";
+  switchTab("she");
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => loadDB(true), 10000);
+}
+
+function logout() {
+  user = null; editId = null;
+  if (pollTimer) clearInterval(pollTimer);
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("pinBox").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+}
+
+function switchTab(t) {
+  tab = t; editId = null;
+  document.getElementById("tHe").classList.toggle("active", t === "he");
+  document.getElementById("tShe").classList.toggle("active", t === "she");
+  const own = user === t;
+  document.getElementById("addTitle").textContent = own ? "Добавить заголовок о себе" : "Задать вопрос-заголовок";
+  document.getElementById("nBody").classList.toggle("hidden", !own);
+  render();
+}
+
+async function addBlk() {
+  const title = document.getElementById("nTitle").value.trim();
+  const content = document.getElementById("nBody").value.trim();
+  if (!title) return;
+  const auth = (user === "he" && document.getElementById("admNoAuth").checked) ? "admin" : user;
+  dbData.blocks[tab].push({ id: "b" + Date.now(), title, content: user === tab ? content : "", author: auth });
+  dbData.lastEvent = { by: user, type: "title", text: title, ts: Date.now() };
+  document.getElementById("nTitle").value = ""; document.getElementById("nBody").value = "";
+  render(); await saveDB();
+}
+
+async function saveEdit(id) {
+  const b = dbData.blocks[tab].find(x => x.id === id);
+  const ti = document.getElementById("et_" + id), ci = document.getElementById("ec_" + id);
+  const oldContent = b.content || "";
+  if (ti && ti.value.trim()) b.title = ti.value.trim();
+  if (ci) b.content = ci.value.trim();
+  if (b.content && b.content !== oldContent) {
+    dbData.lastEvent = { by: user, type: "answer", text: b.title, ts: Date.now() };
+  }
+  editId = null; render(); await saveDB();
+}
+
+async function delBlk(id) {
+  if (!confirm("Удалить?")) return;
+  dbData.blocks[tab] = dbData.blocks[tab].filter(x => x.id !== id);
+  render(); await saveDB();
+}
+
+function render() {
+  const box = document.getElementById("list"); box.innerHTML = "";
+  const own = user === tab;
+  (dbData.blocks[tab] || []).forEach(b => {
+    const c = document.createElement("div"); c.className = "card";
+    if (editId === b.id) {
+      if (user === "he" || b.author === user) {
+        const ti = document.createElement("input"); ti.id = "et_" + b.id; ti.value = b.title; ti.style.marginBottom = "8px"; c.appendChild(ti);
+      }
+      if (own) {
+        const ci = document.createElement("textarea"); ci.id = "ec_" + b.id; ci.value = b.content || ""; ci.style.marginBottom = "8px"; c.appendChild(ci);
+      }
+      const s = document.createElement("button"); s.className = "btn btn-sm"; s.textContent = "Сохранить"; s.onclick = () => saveEdit(b.id);
+      const x = document.createElement("button"); x.className = "btn btn-sm btn-sec"; x.textContent = "Отмена"; x.style.marginLeft = "6px"; x.onclick = () => { editId = null; render(); };
+      c.append(s, x);
+    } else {
+      const h = document.createElement("div"); h.style.fontWeight = "700"; h.style.marginBottom = "6px"; h.textContent = b.title;
+      if (b.author === "he" || b.author === "she") {
+        const bg = document.createElement("span"); bg.className = b.author === "she" ? "badge badge-she" : "badge";
+        bg.textContent = b.author === "he" ? "От Него" : "От Неё"; h.appendChild(bg);
+      }
+      const p = document.createElement("div"); p.style.whiteSpace = "pre-wrap"; p.style.color = b.content ? "var(--txt)" : "var(--mut)";
+      p.textContent = b.content || "Пока нет ответа...";
+      c.append(h, p);
+      const act = document.createElement("div"); act.style.marginTop = "10px"; act.style.display = "flex"; act.style.gap = "6px";
+      if (own) {
+        const eb = document.createElement("button"); eb.className = "btn btn-sm btn-sec"; eb.textContent = b.content ? "Изменить" : "Ответить";
+        eb.onclick = () => { editId = b.id; render(); }; act.appendChild(eb);
+      }
+      if (user === "he" || b.author === user) {
+        const db = document.createElement("button"); db.className = "btn btn-sm btn-del"; db.textContent = "Удалить";
+        db.onclick = () => delBlk(b.id); act.appendChild(db);
+      }
+      if (act.children.length) c.appendChild(act);
+    }
+    box.appendChild(c);
+  });
+}
+
+function toggleAdm() {
+  const p = document.getElementById("admPanel"); p.classList.toggle("hidden");
+  if (!p.classList.contains("hidden")) {
+    const g = dbData.cfg;
+    document.getElementById("cTitle").value = g.title; document.getElementById("cHe").value = g.he; document.getElementById("cShe").value = g.she;
+    document.getElementById("cBg").value = g.bg; document.getElementById("cCard").value = g.card; document.getElementById("cAcc").value = g.acc;
+    document.getElementById("cTxt").value = g.txt; document.getElementById("cRad").value = g.rad;
+  }
+}
+
+async function saveCfg() {
+  dbData.cfg = {
+    title: document.getElementById("cTitle").value || "Наш Блокнот", he: document.getElementById("cHe").value || "Я", she: document.getElementById("cShe").value || "Она",
+    bg: document.getElementById("cBg").value, card: document.getElementById("cCard").value, acc: document.getElementById("cAcc").value,
+    txt: document.getElementById("cTxt").value, rad: parseInt(document.getElementById("cRad").value, 10) || 16
+  };
+  applyCfg(); await saveDB(); document.getElementById("admPanel").classList.add("hidden");
+}
+
+async function resetShe() { if (confirm("Сбросить её PIN?")) { dbData.shePin = null; await saveDB(); alert("Сброшен!"); } }
+
+function applyCfg() {
+  const g = dbData.cfg, r = document.documentElement.style;
+  r.setProperty("--bg", g.bg); r.setProperty("--card", g.card); r.setProperty("--acc", g.acc); r.setProperty("--txt", g.txt); r.setProperty("--rad", g.rad + "px");
+  document.getElementById("mainTitle").textContent = g.title; document.getElementById("authTitle").textContent = g.title;
+  document.getElementById("tHe").textContent = g.he; document.getElementById("tShe").textContent = g.she;
+}
+
+loadDB(false);
+</script>
+</body>
+</html>
